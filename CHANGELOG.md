@@ -9,6 +9,39 @@
 
 ## 版本历史
 
+- **v0.17.0** (2026-11-23) — 适配官方 dsh **0.2.2-rc.5**（npm `latest`）
+  - 官方 `@deepseek-ai/dsh` → **0.2.2-rc.5**（11-18 发布，跨 rc.2/rc.3/rc.4/rc.5 四个候选）；
+    5 个 fork 升到 `0.2.2-rc.5-harmony.1`（`node-addon-system` 上游仍 0.1.2）；
+    原生依赖**零变化**（koffi 仍被上游精确钉 3.1.1、node-pty 1.2.0-beta.15、sharp 0.35.5、
+    ripgrep 1.18.0）→ `prebuilt/` 全部复用
+  - **fork 数量 5 个（原 6 个）—— `dsh-tool-fs-search` 去 fork**：上游把 `resolveRgPath`
+    从该包抽到**新包** `@deepseek-ai/dsh-util-ripgrep`（tool-fs-search 只剩 import），原来那段
+    DSH_RG_PATH 改动失去了落点 → 删掉该 fork，改由 `patch.mjs` 的残余补丁覆盖新包
+    （`patchFsSearch` → `patchUtilRipgrep`，仍逐实例、含嵌套副本；`anchors` 锚点同步迁移）
+  - **`dsh-client-resources` 的 `lib/client.js` 变成压缩单行**（上游产物 minify）→
+    fork patch 按新形态重新生成（2 处文本变更：注入 `manualProtocolOf` + 改 return 分支）；
+    `patch.mjs` 的残余补丁同时支持**压缩/非压缩两种形态**，幂等与校验统一以
+    `manualProtocolOf` 落地函数为信号（不再依赖易漂移的注释文案）
+  - 内置预设按 rc.5 重新同步（`preset-sync`）：新增 `tool-office` 行、
+    `skill-filesystem` 增加 `customSkillDirs`（`!!js` 解析 `dsh-agent-preset/skills`）、
+    `tool-subagent-fork` 增加 `interrupt: false`
+  - **上游机制变化（需知晓）**：
+    - `dsh-official-bundles` 接管 `PROFILE_TEMPLATES` / `RETIRED_BUNDLES` 等清单
+      （rc.5 的模板与启动器内置副本逐字一致，启动器无需改）
+    - **`RETIRED_BUNDLES` 新增 `@deepseek-ai/dsh-experimental-agent-team-profile`**
+      （连带早前的 `dsh-experimental-schedule-bundle`）：升级后它会被自动从
+      `dsh.profile.bundles` 移除 —— 实测已确认，属预期行为
+    - 新增 `dsh-cua-bundle`、`dsh-deepseek-chat-import` 两个可选 bundle
+  - 验证（全新全局嵌套安装 + 真实 home 副本 + 远程 Chrome）：
+    `preflight` 在未打补丁的 rc.5 树上 **26/26**、在完整树上 **44/44** 命中；`patch` 首轮全绿、
+    复跑 0 变更（含 util-ripgrep 与两份 client-resources 副本的标记）；`prune` 正常；
+    `preset-sync --check` 一致；`preset-check` 无漂移；`smoke` PASS；
+    组合树 213 条 entry、默认预设 `harmonyos-chat`、`tool-office` 已挂载；
+    **CDP 真实浏览器** → 页面 `pending:false`、新建会话显示「鸿蒙对话模式（内置提示词）」、
+    客户端 **79 个合并 bundle / 152 entry 全部 200**、会话头 `"agentPreset":"harmonyos-chat"` / `"version":4`
+  - 迁移提示：升级后若发现 `dsh-experimental-agent-team-profile` 从 profile 消失，是上游退休该
+    bundle 所致（不是本发行版 bug）；如需团队协作能力，改用 rc.5 的 SubAgent 具名协作/其他在售 bundle
+
 - **v0.16.1** (2026-11-06) — 适配官方 dsh **0.2.2-rc.1**（npm `latest`）
   - 官方 `@deepseek-ai/dsh` → **0.2.2-rc.1**（发布时 npm `dist-tags.latest`）；6 个 fork 包升到
     `0.2.2-rc.1-harmony.1`（`node-addon-system` 上游仍是 0.1.2）；`@img/sharp-wasm32` 0.35.5、

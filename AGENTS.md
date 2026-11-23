@@ -45,7 +45,7 @@
 | `lib/prune.mjs` | 裁掉本平台无意义的包（如 `dsh-pwsh-sandbox`） |
 | `lib/locate.mjs` | 定位 dsh 树（平铺 / 嵌套布局共用） |
 | `compat/` | 模块重定向：`register.mjs`（平台归一）、`compat-loader.mjs`（zlib/module/fs-ext/koffi/sharp 分流）与各 shim |
-| `fork-patches/*.patch` | **fork 的真值**：上游 tarball 上的 diff（见 §3） |
+| `fork-patches/*.patch` | **fork 的真值**：上游 tarball 上的 diff（见 §3）。现为 5 个：session-persistence / attachment-local / client-resources / credentials-local / node-addon-system |
 | `scripts/forks-list.mjs` | fork 清单唯一事实源（fork 名 / 上游名 / 版本 / 标记） |
 | `scripts/sync-forks.mjs` | 重建 / 校验 / 发布 fork（`sync` / `--check` / `--publish`） |
 | `presets/harmonyos-chat/` | 内置预设 **bundle**（`package.json` + `cordis.patch.yml`），见 §4 |

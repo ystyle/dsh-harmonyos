@@ -4,13 +4,13 @@ DeepSeek Harness (dsh) 的 HarmonyOS 适配发行版 —— 让官方 dsh 在鸿
 
 ## 更新日志
 
-最新：**v0.16.1**（2026-11-06）— 适配官方 dsh **0.2.2-rc.1**（npm `latest`；新增 `preset-sync` 自动同步官方预设）
+最新：**v0.17.0**（2026-11-23）— 适配官方 dsh **0.2.2-rc.5**（npm `latest`；`resolveRgPath` 迁包 → 改残余补丁、client.js 压缩化 → fork patch 重生成）
 
 近期版本：
 
+- **v0.16.1** — 适配官方 dsh **0.2.2-rc.1**（npm `latest`；新增 `preset-sync` 自动同步官方预设）
 - **v0.15.0** — 适配官方 dsh **0.2.1-rc.2**（客户端鉴权补丁重写、预设同步）
 - **v0.14.0** — 适配官方 dsh **0.2.0-rc.2**（koffi 版本收敛）
-- **v0.13.2** — koffi 预编译改用证书签名 + 启动器如实报告签名
 
 完整历史（含每个版本的根因与验证方式）见 **[CHANGELOG.md](CHANGELOG.md)** —— 升级前建议读一下当前版本条目。
 
@@ -38,7 +38,7 @@ DeepSeek Harness (dsh) 的 HarmonyOS 适配发行版 —— 让官方 dsh 在鸿
   # ~/.zshrc
   export NODE_OHOS="$(brew --prefix)/opt/node/bin/node"
   ```
-- 官方 dsh 及其依赖由 npm 拉取(`@deepseek-ai/dsh` **0.2.2-rc.1** = 发布时的 npm `dist-tags.latest`)。
+- 官方 dsh 及其依赖由 npm 拉取(`@deepseek-ai/dsh` **0.2.2-rc.5** = 发布时的 npm `dist-tags.latest`)。
 
 ## 安装与启动
 
