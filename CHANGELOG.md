@@ -9,6 +9,30 @@
 
 ## 版本历史
 
+- **v0.17.1** (2026-11-29) — shell 自动探测：**bash > zsh > sh**（系统不再自带 bash）
+  - **根因（实测）**：新版 devbox 不再自带 hnp bash，`/data/service/hnp/bin/bash` 消失
+    （`/data/service/hnp/bin/git` 仍在，`/usr/bin/bash`、`/bin/bash` 本来就没有），
+    而 `PATH` 里仍保留 `/data/service/hnp/bin`。官方 dsh 的 shell 执行器写死
+    `spawn("bash", ["-c", cmd])` → 每条命令都是 `spawn bash ENOENT`，
+    **前端只显示「执行不了 shell」，没有任何线索**（新老会话同时失效，与本发行版补丁无关）。
+  - 启动器新增 shell 探测（`ensureShell`），优先级 **bash > zsh > sh**：
+    - 找到 bash（含 `brew install bash` 装的 `$HOME/.harmonybrew/bin/bash`）→ **不注入任何变量**，
+      与官方行为完全一致；若 bash 不在 `PATH` 上则把它所在目录补进 `PATH`（`#!/usr/bin/env bash` 脚本同样受益）
+    - 找不到 bash → 取 zsh（退化到 sh），把绝对路径写进 `DSH_OHOS_SHELL` 并打印一行降级说明
+    - 全都没有 → 明确报错并提示 `brew install bash`（不再让用户在会话里猜）
+    - `DSH_OHOS_SHELL` 可显式覆盖；指向无效路径时告警并回落到自动探测
+  - 新增残余补丁 `dsh-bash-local`：`execute()` 的 argv[0] 改为
+    `process.env.DSH_OHOS_SHELL || "bash"`（未设置=官方行为；`danger-full-access` 下
+    `dsh-bash-sandbox` 直接 `super.execute` 走同一处，故不另打），锚点同步进 `lib/anchors.mjs`
+  - **踩坑记录**：补丁注释一开始插在 `return` 与表达式之间，含换行的块注释触发 ASI →
+    `execute()` 变成返回 `undefined`（幂等校验发现不了）。现改为注释落在数组元素位置，
+    并对补丁结果加断言（必须落地成 argv[0]、不得出现 `return /* HarmonyOS patch`）。
+  - 验证：补丁引擎首轮 `bashLocal: changed=true`、复跑 0 变更；`node --check` 通过；
+    运行时单测（`LocalBashExecutor.prototype.execute`）→ 无变量时 argv=`["bash","-c",…]`、
+    有变量时 argv=`["/usr/bin/zsh","-c",…]`；启动器四种场景实测（正常 PATH / 只在 brew 目录 /
+    彻底无 bash / 显式覆盖 / 无效覆盖）；`preflight`、`preset-check`、全新安装两布局 + `smoke` 全绿
+  - 迁移：无需操作。装完重启 `dsh-ohos` 即生效；本机已 `brew install bash`，故走「与官方一致」分支。
+
 - **v0.17.0** (2026-11-23) — 适配官方 dsh **0.2.2-rc.5**（npm `latest`）
   - 官方 `@deepseek-ai/dsh` → **0.2.2-rc.5**（11-18 发布，跨 rc.2/rc.3/rc.4/rc.5 四个候选）；
     5 个 fork 升到 `0.2.2-rc.5-harmony.1`（`node-addon-system` 上游仍 0.1.2）；

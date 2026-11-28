@@ -9,8 +9,8 @@
 //   dsh-ohos -- <官方dsh参数>   # 透传(如 --profile headless "任务"、--port 3081)
 //   NODE_OHOS=/path/node dsh-ohos   # 指定 node
 import { spawn, spawnSync, execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, copyFileSync, mkdirSync, rmSync, appendFileSync, chmodSync, statSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, readFileSync, readdirSync, writeFileSync, renameSync, copyFileSync, mkdirSync, rmSync, appendFileSync, chmodSync, statSync, accessSync, constants } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { locateDshDir } from '../lib/locate.mjs';
 import { FORKS } from '../scripts/forks-list.mjs';
@@ -488,6 +488,71 @@ if (childEnv.DSH_RG_PATH === undefined) {
     console.error('dsh-ohos: 缺少 prebuilt/rg — glob/grep 不可用(见 README 预编译覆盖)');
   }
 }
+// shell 可用性: 0.2.2 起 shell 子进程仍是 `spawn("bash", ["-c", cmd])`(dsh-bash-local), 但**系统
+// 不再保证有 bash** —— 新版 devbox 已不带 hnp bash(实测 /data/service/hnp/bin/bash 消失, 而 PATH 里
+// 仍留着该目录), 结果是每个 shell 调用都 `spawn bash ENOENT`, 前端只显示「执行不了 shell」, 毫无线索。
+// 对策: 启动器按 bash > zsh > sh 探测, 并把「非 bash」时的结果写进 DSH_OHOS_SHELL, 由残余补丁
+// (patch.mjs 的 dsh-bash-local)替换 argv[0]。
+//   - 找得到 bash(含 brew 装的 $HOME/.harmonybrew/bin/bash) → 不设变量, 行为与官方完全一致
+//   - 找不到 bash 但找到 zsh/sh → 设 DSH_OHOS_SHELL 并补 PATH, 打一行明确的降级说明
+//   - 全都找不到 → 明确报错(而不是让用户在会话里猜为什么 shell 不工作)
+// zsh 兼容绝大多数 bash 语法([[ ]]、数组等), 但**不做无引号变量分词**; sh 只保证 POSIX 语法。
+const SHELL_HINTS = ['.harmonybrew/bin', '.local/bin']; // 相对 $HOME 的常见安装位
+const SHELL_SYSTEM_DIRS = ['/data/service/hnp/bin', '/usr/local/bin', '/usr/bin', '/bin', '/system/bin'];
+function isExecutableFile(p) {
+  // 悬空软链(hnp 卸包后残留)必须视为不存在: statSync 会跟随软链抛 ENOENT。
+  try { accessSync(p, constants.X_OK); return statSync(p).isFile(); } catch { return false; }
+}
+/** 依次在「用户 PATH 顺序 → 常见安装位 → 系统目录」里找该名字的可执行文件。 */
+function findExecutable(name) {
+  const home = childEnv.HOME || process.env.HOME || '';
+  const dirs = [];
+  const push = (d) => { if (d && !dirs.includes(d)) dirs.push(d); };
+  for (const d of (childEnv.PATH || '').split(':')) push(d.trim());
+  for (const d of SHELL_HINTS) push(home ? join(home, d) : '');
+  for (const d of SHELL_SYSTEM_DIRS) push(d);
+  for (const dir of dirs) {
+    const p = join(dir, name);
+    if (isExecutableFile(p)) return p;
+  }
+  return undefined;
+}
+function ensureShell() {
+  const explicit = (childEnv.DSH_OHOS_SHELL || '').trim();
+  if (explicit) {
+    if (isExecutableFile(explicit)) return; // 用户显式指定(可指向任意 shell), 信任
+    console.error(`dsh-ohos: DSH_OHOS_SHELL 指向的 shell 不存在或不可执行: ${explicit} — 改为自动探测`);
+    delete childEnv.DSH_OHOS_SHELL;
+  }
+  const bash = findExecutable('bash');
+  if (bash) {
+    // bash 存在但不在 PATH 上(如只在 $HOME/.harmonybrew/bin)时补进 PATH:
+    // 这样 shell 工具与其它 `#!/usr/bin/env bash` 脚本都能按官方语义解析到它。
+    const dir = dirname(bash);
+    if (!(childEnv.PATH || '').split(':').includes(dir)) {
+      childEnv.PATH = childEnv.PATH ? dir + ':' + childEnv.PATH : dir;
+    }
+    return;
+  }
+  const fallback = findExecutable('zsh') || findExecutable('sh');
+  if (!fallback) {
+    console.error('dsh-ohos: 找不到任何可用 shell(bash/zsh/sh) — bash 工具将不可用。');
+    console.error('          请安装 bash 后重启, 例如: brew install bash');
+    return;
+  }
+  childEnv.DSH_OHOS_SHELL = fallback;
+  const dir = dirname(fallback);
+  if (!(childEnv.PATH || '').split(':').includes(dir)) {
+    childEnv.PATH = childEnv.PATH ? dir + ':' + childEnv.PATH : dir;
+  }
+  const name = basename(fallback);
+  console.error(`dsh-ohos: 未找到 bash, shell 回退到 ${name}(${fallback})。`);
+  console.error(name === 'sh'
+    ? '          sh 只保证 POSIX 语法, bash 专属写法([[ ]]、数组等)不可用。'
+    : '          zsh 兼容大部分 bash 语法, 但不会对未加引号的变量做分词。');
+}
+ensureShell();
+
 const child = spawn(nodeBin, [...nodeArgs, DSLIB, ...args], { stdio: 'inherit', env: childEnv });
 // 信号转发: 包装进程本身不持任何状态, 收到 SIGINT/SIGTERM(如 Ctrl-C、smoke/npm test 收尾)
 // 必须原样转给真正的 dsh 子进程。否则包装进程退出后, 子进程被 reparent 到 PID 1 继续占用

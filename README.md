@@ -4,10 +4,11 @@ DeepSeek Harness (dsh) 的 HarmonyOS 适配发行版 —— 让官方 dsh 在鸿
 
 ## 更新日志
 
-最新：**v0.17.0**（2026-11-23）— 适配官方 dsh **0.2.2-rc.5**（npm `latest`；`resolveRgPath` 迁包 → 改残余补丁、client.js 压缩化 → fork patch 重生成）
+最新：**v0.17.1**（2026-11-29）— shell 自动探测 **bash > zsh > sh**（系统不再自带 bash，缺 bash 时不再整条 shell 哑火）
 
 近期版本：
 
+- **v0.17.0** — 适配官方 dsh **0.2.2-rc.5**（npm `latest`；`resolveRgPath` 迁包 → 改残余补丁、client.js 压缩化 → fork patch 重生成）
 - **v0.16.1** — 适配官方 dsh **0.2.2-rc.1**（npm `latest`；新增 `preset-sync` 自动同步官方预设）
 - **v0.15.0** — 适配官方 dsh **0.2.1-rc.2**（客户端鉴权补丁重写、预设同步）
 - **v0.14.0** — 适配官方 dsh **0.2.0-rc.2**（koffi 版本收敛）
@@ -70,6 +71,21 @@ npm i -g dsh-harmonyos@latest --ignore-scripts
 | `DSH_PERMISSION_MODE=danger-full-access` | 让 permission 服务推出的默认 preset 落到 `danger-full-access`(0.1.5-rc.1 必需, 否则 boot 期直接抛错) | 默认注入 |
 | `DSH_RG_PATH` | 指定 ripgrep 路径(glob/grep 用) | prebuilt/rg(AGC 签名) |
 | `DSH_OHOS_PRESET` | 内置预设开关/换包: `off` 关闭; 其它合法包名则注册该 bundle | `@dsh-harmonyos/preset-harmonyos-chat` |
+| `DSH_OHOS_SHELL` | 覆盖 shell 执行器用的解释器(**一般不用设**: 启动器按 `bash > zsh > sh` 自动探测; 只有找不到 bash 时才注入该变量) | 自动探测 |
+
+### shell 探测（bash > zsh > sh）
+
+新版 devbox 已不再自带 bash（`/data/service/hnp/bin/bash` 消失），而官方 dsh 的 shell 执行器是写死
+`spawn("bash", ["-c", cmd])` 的 —— 系统没有 bash 时，会话里每条命令都会失败，且前端只显示
+「执行不了 shell」。启动器因此自己做探测：
+
+1. 找到 **bash**（含 `brew install bash` 装到 `$HOME/.harmonybrew/bin/bash` 的情况）→ 与官方行为一致，
+   若 bash 不在 `PATH` 上会把它所在目录补进 `PATH`；
+2. 找不到 bash → 退到 **zsh**，再退到 **sh**，把绝对路径写进 `DSH_OHOS_SHELL` 并打印一行说明；
+3. 三者都没有 → 启动即明确报错，提示 `brew install bash`。
+
+降级时的语法差异：zsh 兼容大部分 bash 写法（`[[ ]]`、数组、`=~`），但**不会对未加引号的变量做分词**；
+sh 只保证 POSIX。想拿到完整 bash 语义，装一个 bash 即可（启动器会优先用它）。
 
 ### 内置系统提示词（harmonyos-chat 预设）
 

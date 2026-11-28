@@ -28,6 +28,11 @@
   （session 发布、附件发布、fs-local createIfAbsent 都改成 `rename`）。别写出依赖 `link()` 的新代码。
 - **无 OS 沙箱后端**：默认走 `danger-full-access`（启动器注入 `DSH_OHOS_FORCE_DANGER=1` +
   `DSH_PERMISSION_MODE` + `settings.yaml` 兜底）。这是**有意取舍**，不是 bug。
+- **系统不再保证自带 bash**：新版 devbox 移除了 hnp bash（`/data/service/hnp/bin/bash` 已不存在，
+  `/usr/bin/bash`、`/bin/bash` 本来就没有；本机现用 `brew install bash` 的
+  `$HOME/.harmonybrew/bin/bash`）。官方 shell 执行器写死 `spawn("bash", …)`，缺 bash 时
+  会话里每条命令都 `spawn bash ENOENT`。启动器 `ensureShell()` 按 **bash > zsh > sh** 探测，
+  非 bash 时注入 `DSH_OHOS_SHELL`（由 `lib/patch.mjs` 的 `dsh-bash-local` 残余补丁消费）。
 - **原生模块没有现成预编译**：koffi / node-pty 必须我们自己提供产物；sharp 走 `@img/sharp-wasm32`。
 - **原生 `.node` 需要 `.codesign` 段才能 dlopen**。仓库 `prebuilt/` 里的产物用**证书签名**
   （`hmsign-release`，见 §6.3）；源码编译兜底产物用 `binary-sign-tool -selfSign 1`（自签）。
@@ -39,7 +44,7 @@
 
 | 路径 | 职责 |
 |---|---|
-| `bin/dsh-ohos.js` | **唯一用户入口**。解析 `NODE_OHOS`、首启自愈（patch/prune/prebuilt 铺位/koffi 版本收敛/预设注册）、注入 env、转发信号给 dsh 子进程 |
+| `bin/dsh-ohos.js` | **唯一用户入口**。解析 `NODE_OHOS`、首启自愈（patch/prune/prebuilt 铺位/koffi 版本收敛/预设注册/**shell 探测**）、注入 env、转发信号给 dsh 子进程 |
 | `lib/patch.mjs` | 安装时补丁引擎（锚点匹配 + 幂等标记 + 多实例覆盖）。**残余**补丁住这里 |
 | `lib/anchors.mjs` | 升级预检：对**未 fork** 的文件核对锚点，失配即拦下（`npm run preflight`） |
 | `lib/prune.mjs` | 裁掉本平台无意义的包（如 `dsh-pwsh-sandbox`） |
@@ -253,7 +258,7 @@ git tag v<版本> && git push origin main --tags
 |---|---|
 | Node 运行时 | `NODE_OHOS=/storage/Users/currentUser/.harmonybrew/opt/node/bin/node`（v26.8.1，原生 zstd） |
 | 安装根 | `~/.harmonybrew/lib/node_modules/dsh-harmonyos`（嵌套布局）；`$DSH_HOME=~/.dsh` |
-| bash 路径 | `/data/service/hnp/bin/bash`（**没有 `/bin/bash`**；脚本 shebang 用 `#!/usr/bin/env bash`） |
+| bash 路径 | `$HOME/.harmonybrew/bin/bash`（`brew install bash`；**新版 devbox 已不自带 hnp bash**，`/usr/bin/bash`、`/bin/bash` 都不存在）。启动器按 `bash > zsh > sh` 探测，缺 bash 时注入 `DSH_OHOS_SHELL`；脚本 shebang 仍用 `#!/usr/bin/env bash` |
 | `/tmp` | **只读**（写临时文件用 `~/.cache`） |
 | `ip` 命令 | 不可用/受限；查 IP 用 `node -e 'os.networkInterfaces()'`。**wlan0 地址会变** |
 | 远程 Chrome | `http://192.168.3.6:9223`（用户设备；本机 IP 变了要重建转发器） |
@@ -280,6 +285,7 @@ git tag v<版本> && git push origin main --tags
 | 远程访问 API 403 | 转发器只重写 Host | 重写 `Origin`/`Referer` 为 `127.0.0.1`（§9） |
 | 预设从花名册消失 | 0.1.7 起 `.agent-presets/` 目录不再被读取 | `scripts/migrate-presets.mjs --write`（升级后跑） |
 | 启动日志 `disabling profile plugin row "<row>"` | 0.2.0 起官方对 profile 里的插件做兼容检查（0.2.1 起有 `engines.dsh` 就只看它，否则看 `@deepseek-ai/dsh*` peer），不满足即禁用该行（不是启动失败） | 把该插件升到与运行时同版本；或用 `dsh plugin allow-version` 显式接受风险 |
+| 会话里 shell 命令全失败（`spawn bash ENOENT`），前端只显示「执行不了 shell」 | 系统没有 bash（devbox 不再自带），官方执行器写死 `spawn("bash", …)` | 启动器已按 `bash > zsh > sh` 回退（v0.17.1+）；要完整 bash 语义就 `brew install bash`，并用 `DSH_OHOS_SHELL` 可显式指定 |
 | profile 清单里少了某个 bundle | 0.2.1 起 `dsh-app-boot` 的 `RETIRED_BUNDLES` 会把它从 `dsh.profile.bundles` 移除（如 `dsh-experimental-schedule-bundle`） | 预期行为；换用同功能的在售 bundle |
 
 ## 11. 红线（不要做）
