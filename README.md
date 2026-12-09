@@ -1,5 +1,16 @@
 # dsh-harmonyos
 
+<p align="center">
+  <a href="https://www.npmjs.com/package/dsh-harmonyos"><img alt="npm version" src="https://img.shields.io/npm/v/dsh-harmonyos?label=npm&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/dsh-harmonyos"><img alt="npm total downloads" src="https://img.shields.io/npm/dt/dsh-harmonyos?label=npm%20total%20downloads&color=success&logo=npm"></a>
+  <a href="https://www.npmjs.com/package/dsh-harmonyos"><img alt="npm monthly downloads" src="https://img.shields.io/npm/dm/dsh-harmonyos?label=monthly&color=informational&logo=npm"></a>
+  <a href="LICENSE"><img alt="license" src="https://img.shields.io/npm/l/dsh-harmonyos?color=green"></a>
+  <br/>
+  <img alt="platform" src="https://img.shields.io/badge/platform-HarmonyOS%20PC-0A59F7">
+  <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22.16-339933?logo=node.js&logoColor=white">
+  <img alt="dsh" src="https://img.shields.io/badge/official%20dsh-0.2.2--rc.5-blueviolet">
+</p>
+
 DeepSeek Harness (dsh) 的 HarmonyOS 适配发行版 —— 让官方 dsh 在鸿蒙 PC(musl arm64 / 受限存储)上完整跑起来。
 
 ## 更新日志

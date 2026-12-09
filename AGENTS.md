@@ -251,6 +251,8 @@ git tag v<版本> && git push origin main --tags
 - **发布的包内容**：`.forks-out/`、`node_modules/`、`*.tgz` 已 gitignore；`prebuilt/` 必须随包
   （`npm pack --dry-run` 确认）。
 - 已发布的版本**不能覆盖**；发现问题就发下一个补丁版本。
+- README 顶部徽章里的 `official dsh-<版本>` 是**静态** badge：改 pin 时要一起改（其余徽章来自
+  shields.io 动态数据，无需维护）。
 
 ## 9. 本机环境备忘（这台鸿蒙 PC 特有）
 
