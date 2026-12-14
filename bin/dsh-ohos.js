@@ -28,16 +28,31 @@ function pickNode() {
   const nodeBin = process.env.NODE_OHOS;
   if (!nodeBin) {
     console.error('dsh-ohos: 未配置 NODE_OHOS 环境变量。');
-    console.error('  dsh 需要 node >= 22.16(带原生 zstd), 推荐 node26。请在 ~/.zshrc 配置:');
-    console.error("    export NODE_OHOS=\"$HOME/.harmonybrew/opt/node/bin/node\"");
+    console.error('  dsh 0.3 需要 node ^24.22.3 || >=26.13.1(推荐 brew 的 node 26), 请在 ~/.zshrc 配置:');
+    console.error('    export NODE_OHOS="$(brew --prefix)/opt/node/bin/node"');
     console.error('  然后重开 shell 或 source ~/.zshrc 再运行 dsh-ohos。');
     process.exit(1);
   }
   if (!existsSync(nodeBin)) {
     console.error(`dsh-ohos: NODE_OHOS 指向的 node 不存在: ${nodeBin}`);
-    console.error('  请检查路径, 或改配: export NODE_OHOS="$HOME/.harmonybrew/opt/node/bin/node"');
+    console.error('  请检查路径, 或改配: export NODE_OHOS="$(brew --prefix)/opt/node/bin/node"');
     process.exit(1);
   }
+  // 0.3.0 起上游 engines = ^24.22.3 || >=26.13.1(0.2.x 只要 >=22.16)。实测低版本仍能启动,
+  // 故只告警不阻塞(避免升级 node 前整个 CLI 不可用), 但明确给出升级命令。
+  try {
+    const r = spawnSync(nodeBin, ['-p', 'process.versions.node'], { encoding: 'utf8', timeout: 15000 });
+    const v = (r.stdout || '').trim();
+    if (/^\d+\.\d+\.\d+$/.test(v)) {
+      const [maj, min, pat] = v.split('.').map(Number);
+      const ok = (maj === 24 && (min > 22 || (min === 22 && pat >= 3))) || maj > 26
+        || (maj === 26 && (min > 13 || (min === 13 && pat >= 1)));
+      if (!ok) {
+        console.error(`dsh-ohos: 警告 — node ${v} 低于官方 dsh 0.3 的要求(^24.22.3 || >=26.13.1)。`);
+        console.error('          实测仍可启动, 但个别特性可能不可用; 升级: brew upgrade node');
+      }
+    }
+  } catch { /* 版本探测失败不阻塞启动 */ }
   return nodeBin;
 }
 const nodeBin = pickNode();

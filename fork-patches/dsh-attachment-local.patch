@@ -1,17 +1,17 @@
 diff --git a/lib/index.js b/lib/index.js
-index d857a6f..b9a1047 100644
+index 31f44d8..264551e 100644
 --- a/lib/index.js
 +++ b/lib/index.js
-@@ -4,7 +4,7 @@ import { AttachmentError, AttachmentId, AttachmentStore, ImageVariantId, request
+@@ -4,7 +4,7 @@ import { AttachmentError, AttachmentStore, longEdgeDimensions, requestImageDimen
  import { dshCachePath, resolveDshHome } from "@deepseek-ai/dsh-home-paths";
  import { createHash, randomUUID } from "node:crypto";
  import { constants, createReadStream } from "node:fs";
 -import { chmod, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 +import { chmod, copyFile, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+ import { brandString } from "@deepseek-ai/dsh-brand";
  import { createLazyRequire } from "@deepseek-ai/dsh-lazy-require";
  //#region lib/types/compression-limiter.js
- /** Instance-owned concurrency bound for native image transformations. */
-@@ -350,7 +350,16 @@ async function syncDirectory(path) {
+@@ -359,7 +359,16 @@ async function syncDirectory(path) {
  	/* v8 ignore next -- Windows cannot open directory handles; NTFS metadata journaling owns entry durability there. */
  	if (process.platform === "win32") return;
  	/* v8 ignore start -- Windows cannot exercise directory fsync; POSIX behavior tests enforce this peer. */
@@ -29,7 +29,7 @@ index d857a6f..b9a1047 100644
  	try {
  		await handle.sync();
  	} finally {
-@@ -471,9 +480,21 @@ async function publishImmutableAlias(root, source, target, sha256) {
+@@ -480,9 +489,21 @@ async function publishImmutableAlias(root, source, target, sha256) {
  		try {
  			await link(source, target);
  		} catch (error) {
@@ -54,7 +54,7 @@ index d857a6f..b9a1047 100644
  		}
  		await chmod(target, 256);
  		const stop = resolve(root);
-@@ -532,11 +553,22 @@ async function publishStagedObject(root, target, staged) {
+@@ -541,11 +562,22 @@ async function publishStagedObject(root, target, staged) {
  		try {
  			await link(staged.path, target);
  		} catch (error) {

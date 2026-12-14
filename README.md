@@ -7,18 +7,19 @@
   <a href="LICENSE"><img alt="license" src="https://img.shields.io/npm/l/dsh-harmonyos?color=green"></a>
   <br/>
   <img alt="platform" src="https://img.shields.io/badge/platform-HarmonyOS%20PC-0A59F7">
-  <img alt="node" src="https://img.shields.io/badge/node-%3E%3D22.16-339933?logo=node.js&logoColor=white">
-  <img alt="dsh" src="https://img.shields.io/badge/official%20dsh-0.2.2--rc.5-blueviolet">
+  <img alt="node" src="https://img.shields.io/badge/node-%5E24.22.3%20%7C%7C%20%3E%3D26.13.1-339933?logo=node.js&logoColor=white">
+  <img alt="dsh" src="https://img.shields.io/badge/official%20dsh-0.3.0--rc.2-blueviolet">
 </p>
 
 DeepSeek Harness (dsh) 的 HarmonyOS 适配发行版 —— 让官方 dsh 在鸿蒙 PC(musl arm64 / 受限存储)上完整跑起来。
 
 ## 更新日志
 
-最新：**v0.17.1**（2026-11-29）— shell 自动探测 **bash > zsh > sh**（系统不再自带 bash，缺 bash 时不再整条 shell 哑火）
+最新：**v0.18.0**（2026-12-14）— 适配官方 dsh **0.3.0-rc.2**（npm `next`；Node 要求升到 `^24.22.3 || >=26.13.1`，鉴权/文件写入迁包 → 残余补丁随迁）
 
 近期版本：
 
+- **v0.17.1** — shell 自动探测 **bash > zsh > sh**（系统不再自带 bash，缺 bash 时不再整条 shell 哑火）
 - **v0.17.0** — 适配官方 dsh **0.2.2-rc.5**（npm `latest`；`resolveRgPath` 迁包 → 改残余补丁、client.js 压缩化 → fork patch 重生成）
 - **v0.16.1** — 适配官方 dsh **0.2.2-rc.1**（npm `latest`；新增 `preset-sync` 自动同步官方预设）
 - **v0.15.0** — 适配官方 dsh **0.2.1-rc.2**（客户端鉴权补丁重写、预设同步）
@@ -35,11 +36,14 @@ DeepSeek Harness (dsh) 的 HarmonyOS 适配发行版 —— 让官方 dsh 在鸿
 - 查当前适配的官方版本：`node -e "console.log(require('dsh-harmonyos/package.json').dependencies['@deepseek-ai/dsh'])"`，
   或直接看本 README 的「更新日志」首行与本仓库 `package.json` 的 `@deepseek-ai/dsh` 字段。
 - 官方换了 `latest` 之后，本仓库发一版新版本跟进（版本号见 CHANGELOG）；**中间跳过的 prerelease 不单独发版**。
+- **例外（v0.18.0 起）**：若 `dist-tags.next` 上已有比 `latest` 更新的候选，且该候选包含**修复已发布版本 bug**
+  的条目（例如启动失败修复），则直接跟这个更新的候选，并在 CHANGELOG 里写明理由 —— 免得装完就踩上游已修的坑。
 - 紧急安全/兼容修复、以及上游 `latest` 引入的鸿蒙破坏性问题，不受此限制，会随时发补丁版本。
 
 ## 环境要求
 
-- **node >= 22.16**(带原生 zstd), 强烈推荐 **node26**。
+- **node `^24.22.3 || >=26.13.1`**（官方 dsh 0.3 的 `engines`；推荐 brew 的 **node 26**，本机实测 26.14.0）。
+  更低的版本（如 26.8.1）实测仍能启动，但启动器会打印升级提醒，个别特性可能不可用。
 - **鸿蒙 PC 建议直接用 [Harmonybrew](https://atomgit.com/Harmonybrew) 安装 node**(默认 `node` 即 **26**):
   ```sh
   brew install node        # 默认即 node 26
@@ -77,7 +81,7 @@ npm i -g dsh-harmonyos@latest --ignore-scripts
 
 | 变量 | 作用 | 默认 |
 |---|---|---|
-| `NODE_OHOS` | 指定 node(≥22.16, 推荐 26) | 必填, 未设报错 |
+| `NODE_OHOS` | 指定 node(要求 `^24.22.3 \|\| >=26.13.1`；低于要求只告警) | 必填, 未设报错 |
 | `DSH_OHOS_FORCE_DANGER=1` | 强制非沙箱执行(OHOS 无 OS 沙箱后端) | 默认注入 |
 | `DSH_PERMISSION_MODE=danger-full-access` | 让 permission 服务推出的默认 preset 落到 `danger-full-access`(0.1.5-rc.1 必需, 否则 boot 期直接抛错) | 默认注入 |
 | `DSH_RG_PATH` | 指定 ripgrep 路径(glob/grep 用) | prebuilt/rg(AGC 签名) |

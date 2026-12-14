@@ -9,6 +9,43 @@
 
 ## 版本历史
 
+- **v0.18.0** (2026-12-14) — 适配官方 dsh **0.3.0-rc.2**（`next` 上的最新候选；`latest` 仍指 rc.1）
+  - **为什么跟 rc.2 而不是 latest**：rc.2 修复了「旧版 profile 中弃用的 `agents` 配置导致启动失败」
+    ——正是我们这种「旧 profile 升级」场景；同时给 npm 分发的 Computer Use 辅助程序补了签名。
+    README 的版本策略已同步为「跟 npm `latest`；若 `next` 上已有更新的候选且含修复，则跟最新候选」。
+  - **Node 要求变了**：上游 engines 从 `>=24.9.0` 改为 `^24.22.3 || >=26.13.1`。
+    本机已 `brew upgrade node`（26.8.1 → **26.14.0**，`$(brew --prefix)/opt/node/bin/node`）。
+    启动器只**告警不阻塞**：实测 26.8.1 仍能启动并跑通 smoke，但按官方要求升级为准。
+  - 5 个 fork 升到 **0.3.0-rc.2-harmony.1**（`node-addon-system` 仍按上游 0.1.2）。
+  - **fork patch 重生成**：`dsh-attachment-local` 在 rc.2 把发布路径包进 `ensureDurableDirectory(...)`，
+    且依赖 import 的 `ImageVariantId` 换成了 `longEdgeDimensions` → 旧 patch 上下文失配；
+    按新基座重生成（4 处改动不变：补 `copyFile` import、syncDirectory 容错、publishImmutableAlias 复制别名、
+    publishStagedObject rename 发布 + unlink 容错）。
+  - **残余补丁三处迁移**（上游 0.3.0 重构导致的落点变化）：
+    - `dsh-fs-local` 的写入路径抽到**新包** `@deepseek-ai/dsh-util-file-operations`
+      （`createIfAbsent` 仍用 `link()`，需继续改成 rename）→ `patchFsLocal` → `patchUtilFileOperations`
+    - token/cookie 鉴权从 `dsh-client-connection` 抽到**新包** `@deepseek-ai/dsh-host-authentication-token`
+      并改成注册式 provider → 「回环免 token」补丁随之迁移。实现同时**收紧**了安全性：
+      旧版只看 Host，新版要求**真正的回环 socket 且无 `x-forwarded-*`**（经转发器进来的远程请求仍需 token/cookie）。
+      另需改写 `webserver/request` 中间件的门禁（原来只在带 token 时才走 `authorizeIndex`），
+      并在 `authorizeIndex` 返回 true 时继续 `next()` 交给静态服务（否则页面请求挂住）。
+    - `dsh-bash-local` 的 shell 从写死 argv 改为 `get program()` → 补丁改打 `program.executable`；
+      并新增 `dsh-bash-sandbox` 的 `confine()` 同步（鸿蒙无沙箱后端时走不到，但保持两条路径同源）。
+  - 内置预设按 rc.2 重新同步（`preset-sync`）：`tool-office` → **`tool-document`**、新增 **`tool-cordis`** 行。
+  - 验证（本机实测）：
+    `sync-forks` 5/5 重建并发布；`preflight` **11/11** 残余锚点命中；`patch` 首轮全绿、复跑 0 变更；
+    `prune` 正常；`preset-sync` / `preset-check` 通过；**smoke 两次 PASS**
+    （node 26.14.0 与旧 node 26.8.1 各一次，token 303 + cookie → `/` 200）；
+    回环免 token 实测：裸地址 `GET /` → **303 + Set-Cookie(30 天)**，带 cookie → **200**（页面 49 KB）；
+    带 `X-Forwarded-For` 的同一请求仍 **401**；`/storage` 上的 `link()` 探针确认 **EPERM**、`rename` 发布成功、
+    目标已存在时仍 `EEXIST`（create-if-absent 语义未破）。
+  - 迁移：`brew upgrade node`（要求 ^24.22.3 || >=26.13.1）→ 重装本发行版 → 重启 `dsh-ohos`。其余无需操作。
+  - **分发说明（2026-12-14）**：本版发布时机器上的 npm token 已失效、暂时申请不到新 token，
+    因此 **v0.18.0 先以 staging 方式装机**（fork/bundle 打成本地 tarball → `file:` 依赖装进
+    `~/.harmonybrew/lib/node_modules/dsh-harmonyos-staging` → `scripts/switch-to-staging.sh --apply` 切换）。
+    步骤见 [docs/staging-with-local-forks.md](docs/staging-with-local-forks.md)。
+    拿到 npm 凭据后补发 fork/bundle/主包即可，代码与 staging 树完全一致。
+
 - **v0.17.1** (2026-11-29) — shell 自动探测：**bash > zsh > sh**（系统不再自带 bash）
   - **根因（实测）**：新版 devbox 不再自带 hnp bash，`/data/service/hnp/bin/bash` 消失
     （`/data/service/hnp/bin/git` 仍在，`/usr/bin/bash`、`/bin/bash` 本来就没有），

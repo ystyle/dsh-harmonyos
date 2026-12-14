@@ -10,7 +10,7 @@ export const FORKS = [
   {
     fork: '@dsh-harmonyos/dsh-session-persistence-jsonl',
     upstream: '@deepseek-ai/dsh-session-persistence-jsonl',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.2',
     harmony: 1,
     patch: 'dsh-session-persistence-jsonl.patch',
     markers: [
@@ -21,7 +21,7 @@ export const FORKS = [
   {
     fork: '@dsh-harmonyos/dsh-attachment-local',
     upstream: '@deepseek-ai/dsh-attachment-local',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.2',
     harmony: 1,
     patch: 'dsh-attachment-local.patch',
     markers: [
@@ -40,7 +40,7 @@ export const FORKS = [
   {
     fork: '@dsh-harmonyos/dsh-client-resources',
     upstream: '@deepseek-ai/dsh-client-resources',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.2',
     harmony: 1,
     patch: 'dsh-client-resources.patch',
     markers: ['HarmonyOS patch: ArkWeb'],
@@ -48,7 +48,7 @@ export const FORKS = [
   {
     fork: '@dsh-harmonyos/dsh-credentials-local',
     upstream: '@deepseek-ai/dsh-credentials-local',
-    version: '0.2.2-rc.5',
+    version: '0.3.0-rc.2',
     harmony: 1,
     patch: 'dsh-credentials-local.patch',
     markers: ['HarmonyOS patch: 文件系统强制组位'],

@@ -83,7 +83,15 @@ jobs:
 
       # registry-url 已在 setup-node 配好, NODE_AUTH_TOKEN 自动写入 .npmrc;
       # 显式 --registry 防本仓库 .npmrc 的 npmmirror 干扰。
+      # 已发布则跳过: 版本可能已通过「本地/staged 发布」上线(2FA 账号走 npm stage approve 的场景),
+      # 此时 tag push 不应因 E403(版本已存在) 把 CI 变红。
       - name: 发布到 npm
-        run: npm publish --registry=https://registry.npmjs.org
+        run: |
+          V=$(node -p "require('./package.json').version")
+          if npm view "dsh-harmonyos@${V}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
+            echo "dsh-harmonyos ${V} 已存在于 registry, 跳过发布"
+            exit 0
+          fi
+          npm publish --registry=https://registry.npmjs.org
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}

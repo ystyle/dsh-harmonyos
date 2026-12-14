@@ -45,16 +45,20 @@ say "staging: $(basename "$STAGING")@$(read_version "$STAGING")  (官方 dsh $(r
 
 # staging 必须已经打过补丁: 检查几个关键标记
 MISSING=0
+# 0.3.0 起补丁落点变过: dsh-settings/dsh-tool-fs-search 已不存在, fs-local→util-file-operations,
+# client-connection→host-authentication-token; 校验这几处即可覆盖 fork 与残余补丁两类。
 for rel in \
   "node_modules/@deepseek-ai/dsh-credentials-local/lib/index.js" \
-  "node_modules/@deepseek-ai/dsh-settings/lib/index.js" \
-  "node_modules/@deepseek-ai/dsh-client-connection/lib/index.js" \
-  "node_modules/@deepseek-ai/dsh-fs-local/lib/index.js" \
-  "node_modules/@deepseek-ai/dsh-tool-fs-search/lib/index.js" \
-  "node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js"; do
+  "node_modules/@deepseek-ai/dsh-session-persistence-jsonl/lib/index.js" \
+  "node_modules/@deepseek-ai/dsh-attachment-local/lib/index.js" \
+  "node_modules/@deepseek-ai/dsh-util-file-operations/lib/index.js" \
+  "node_modules/@deepseek-ai/dsh-host-authentication-token/lib/index.js" \
+  "node_modules/@deepseek-ai/dsh-bash-local/lib/index.js" \
+  "node_modules/@deepseek-ai/dsh-sandbox-policy/lib/index.js" \
+  "node_modules/@deepseek-ai/dsh-util-ripgrep/lib/index.js"; do
   f="$STAGING/$rel"
   if [ ! -f "$f" ]; then say "  ! 缺文件 $rel"; MISSING=1; continue; fi
-  grep -qE 'HarmonyOS patch|HarmonyOS /storage mounts|DSH_RG_PATH|DSH_OHOS_FORCE_DANGER' "$f" || { say "  ! 未打补丁 $rel"; MISSING=1; }
+  grep -qE 'HarmonyOS patch|HarmonyOS /storage mounts|DSH_RG_PATH|DSH_OHOS_FORCE_DANGER|DSH_OHOS_SHELL' "$f" || { say "  ! 未打补丁 $rel"; MISSING=1; }
 done
 [ "$MISSING" = 0 ] || die "staging 未完成补丁(在 staging 里跑 npm run patch && npm run prune), 拒绝切换"
 say "✓ staging 补丁标记齐全"

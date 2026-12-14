@@ -28,6 +28,9 @@
   （session 发布、附件发布、fs-local createIfAbsent 都改成 `rename`）。别写出依赖 `link()` 的新代码。
 - **无 OS 沙箱后端**：默认走 `danger-full-access`（启动器注入 `DSH_OHOS_FORCE_DANGER=1` +
   `DSH_PERMISSION_MODE` + `settings.yaml` 兜底）。这是**有意取舍**，不是 bug。
+- **Node 版本有硬要求**：官方 dsh 0.3 起 `engines = ^24.22.3 || >=26.13.1`（0.2.x 只要求 `>=22.16`）。
+  本机用 brew 的 node 26.14.0；`~/.harmonybrew/opt/node` 是旧 devbox 留下的 26.8.1，别指它。
+  启动器对低版本**只告警不阻塞**（实测 26.8.1 仍能跑通 smoke），但写代码/发版按新要求走。
 - **系统不再保证自带 bash**：新版 devbox 移除了 hnp bash（`/data/service/hnp/bin/bash` 已不存在，
   `/usr/bin/bash`、`/bin/bash` 本来就没有；本机现用 `brew install bash` 的
   `$HOME/.harmonybrew/bin/bash`）。官方 shell 执行器写死 `spawn("bash", …)`，缺 bash 时
@@ -45,7 +48,7 @@
 | 路径 | 职责 |
 |---|---|
 | `bin/dsh-ohos.js` | **唯一用户入口**。解析 `NODE_OHOS`、首启自愈（patch/prune/prebuilt 铺位/koffi 版本收敛/预设注册/**shell 探测**）、注入 env、转发信号给 dsh 子进程 |
-| `lib/patch.mjs` | 安装时补丁引擎（锚点匹配 + 幂等标记 + 多实例覆盖）。**残余**补丁住这里 |
+| `lib/patch.mjs` | 安装时补丁引擎（锚点匹配 + 幂等标记 + 多实例覆盖）。**残余**补丁住这里；0.3.0 起的落点：`dsh-util-file-operations`（createIfAbsent link→rename）、`dsh-host-authentication-token`（回环免 token）、`dsh-bash-local` / `dsh-bash-sandbox`（shell 探测） |
 | `lib/anchors.mjs` | 升级预检：对**未 fork** 的文件核对锚点，失配即拦下（`npm run preflight`） |
 | `lib/prune.mjs` | 裁掉本平台无意义的包（如 `dsh-pwsh-sandbox`） |
 | `lib/locate.mjs` | 定位 dsh 树（平铺 / 嵌套布局共用） |
@@ -109,6 +112,7 @@
 
 ```sh
 # 0) 侦察：release notes + 依赖 diff + 官方是否改了机制
+#    先看 dist-tags：latest 与 next 不一致时，若 next 含「修复已发布版本」的条目 → 跟 next（README 版本策略）
 #    重点看：新旧 dependencies 差异、原生依赖版本、内置预设/凭据/settings 等机制性改动
 
 # 1) 改 pin（三处必须同步）
@@ -258,7 +262,7 @@ git tag v<版本> && git push origin main --tags
 
 | 事项 | 值 / 做法 |
 |---|---|
-| Node 运行时 | `NODE_OHOS=/storage/Users/currentUser/.harmonybrew/opt/node/bin/node`（v26.8.1，原生 zstd） |
+| Node 运行时 | `NODE_OHOS="$(brew --prefix)/opt/node/bin/node"`（brew 的 **v26.14.0**，原生 zstd）；**官方 dsh 0.3 要求 `^24.22.3 \|\| >=26.13.1`**；旧路径 `~/.harmonybrew/opt/node` 还挂着 26.8.1，别再用它 |
 | 安装根 | `~/.harmonybrew/lib/node_modules/dsh-harmonyos`（嵌套布局）；`$DSH_HOME=~/.dsh` |
 | bash 路径 | `$HOME/.harmonybrew/bin/bash`（`brew install bash`；**新版 devbox 已不自带 hnp bash**，`/usr/bin/bash`、`/bin/bash` 都不存在）。启动器按 `bash > zsh > sh` 探测，缺 bash 时注入 `DSH_OHOS_SHELL`；脚本 shebang 仍用 `#!/usr/bin/env bash` |
 | `/tmp` | **只读**（写临时文件用 `~/.cache`） |
@@ -287,6 +291,8 @@ git tag v<版本> && git push origin main --tags
 | 远程访问 API 403 | 转发器只重写 Host | 重写 `Origin`/`Referer` 为 `127.0.0.1`（§9） |
 | 预设从花名册消失 | 0.1.7 起 `.agent-presets/` 目录不再被读取 | `scripts/migrate-presets.mjs --write`（升级后跑） |
 | 启动日志 `disabling profile plugin row "<row>"` | 0.2.0 起官方对 profile 里的插件做兼容检查（0.2.1 起有 `engines.dsh` 就只看它，否则看 `@deepseek-ai/dsh*` peer），不满足即禁用该行（不是启动失败） | 把该插件升到与运行时同版本；或用 `dsh plugin allow-version` 显式接受风险 |
+| 工作区新建文件报 `FS_IO_ERROR ... Operation not permitted`（读取正常） | `/storage` 对 `link()` 报 EPERM；0.3.0 起写入路径在 `dsh-util-file-operations` | `patch.mjs` 的 `createIfAbsent link→rename`（v0.18.0+ 覆盖新包） |
+| 本机裸地址 `http://127.0.0.1:3080` 返回 401 | 0.3.0 起鉴权迁到 `dsh-host-authentication-token`，中间件只在带 token 时才处理索引 | `loopback 免 token` 补丁（v0.18.0+；仅回环 socket 且无 `x-forwarded-*` 时自动签发 cookie） |
 | 会话里 shell 命令全失败（`spawn bash ENOENT`），前端只显示「执行不了 shell」 | 系统没有 bash（devbox 不再自带），官方执行器写死 `spawn("bash", …)` | 启动器已按 `bash > zsh > sh` 回退（v0.17.1+）；要完整 bash 语义就 `brew install bash`，并用 `DSH_OHOS_SHELL` 可显式指定 |
 | profile 清单里少了某个 bundle | 0.2.1 起 `dsh-app-boot` 的 `RETIRED_BUNDLES` 会把它从 `dsh.profile.bundles` 移除（如 `dsh-experimental-schedule-bundle`） | 预期行为；换用同功能的在售 bundle |
 
